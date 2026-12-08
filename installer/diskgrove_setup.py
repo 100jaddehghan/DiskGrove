@@ -27,6 +27,23 @@ def registry(path, values):
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
 
 
+def remove_owned_menu(path, expected_command):
+    hive = winreg.HKEY_CURRENT_USER
+    command_path = path + r"\command"
+    try:
+        with winreg.OpenKey(hive, command_path) as key:
+            command, _ = winreg.QueryValueEx(key, "")
+        if command != expected_command:
+            return
+        winreg.DeleteKey(hive, command_path)
+        with winreg.OpenKey(hive, path) as key:
+            remaining_subkeys, _, _ = winreg.QueryInfoKey(key)
+        if not remaining_subkeys:
+            winreg.DeleteKey(hive, path)
+    except FileNotFoundError:
+        pass
+
+
 def install(context_menu):
     TARGET.mkdir(parents=True, exist_ok=True)
     exe = TARGET / "DiskGrove.exe"
@@ -44,10 +61,13 @@ def install(context_menu):
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:DG_SHORTCUT);"
         "$s.TargetPath=$env:DG_TARGET;$s.IconLocation=$env:DG_TARGET+',0';$s.Save()"],
         env=env, check=True, creationflags=CREATE_NO_WINDOW)
-    if context_menu:
-        for key, arg in MENUS.items():
+    for key, arg in MENUS.items():
+        command = f'"{exe}" "{arg}\\."'
+        if context_menu:
             registry(key, {"": "Open in DiskGrove", "Icon": str(exe)+",0"})
-            registry(key+r"\command", {"": f'"{exe}" "{arg}\\."'})
+            registry(key+r"\command", {"": command})
+        else:
+            remove_owned_menu(key, command)
     registry(UNINSTALL, {
         "DisplayName":"DiskGrove", "DisplayVersion":"1.0.0",
         "DisplayIcon":str(exe), "InstallLocation":str(TARGET),

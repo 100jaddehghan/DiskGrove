@@ -275,7 +275,10 @@ class Window(QWidget):
         self.job = None
         self.open_button.setEnabled(True)
         if isinstance(result, str):
-            self.status.setText(f"Could not scan {folder}: {result}")
+            message = f"Could not scan {folder}: {result}"
+            if self.folder is not None:
+                message += f"\nShowing previous results for {self.folder}"
+            self.status.setText(message)
             self.up.setEnabled(self.folder is not None and self.folder != self.folder.parent)
             return
         self.folder = folder
